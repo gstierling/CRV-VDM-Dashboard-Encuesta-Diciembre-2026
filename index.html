@@ -78,8 +78,8 @@
   .chartbox{position:relative;width:100%;height:300px}
   .chartbox.tall{height:340px}
   .dc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
-  .dc b{font-size:34px;font-weight:900;line-height:1;color:var(--txt)}
-  .dc span{font-size:13px;font-weight:700;color:var(--muted);margin-top:3px}
+  .dc b{font-size:46px;font-weight:900;line-height:1;color:var(--txt)}
+  .dc span{font-size:14px;font-weight:700;color:var(--muted);margin-top:3px}
   .card .n{margin-top:10px}
   .legend{display:flex;flex-direction:column;gap:8px;margin-top:14px}
   .lg{display:flex;align-items:center;gap:10px}
@@ -89,7 +89,7 @@
   .lg-v small{color:var(--muted);font-weight:700;font-size:14px;margin-left:4px}
   .card h2 + .opt, .card h2 + .tlist{margin-top:14px}
   .card > h2 + .opt{margin-top:14px}
-  .scale-stats{margin-top:14px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+  .scale-stats{margin-top:14px;display:grid;grid-template-columns:minmax(0,200px);gap:8px;margin-bottom:12px}
   .ss{background:var(--panel2);border-radius:12px;padding:10px;text-align:center}
   .ss b{display:block;font-size:26px;font-weight:900;color:var(--orange)}
   .ss span{font-size:12.5px;color:var(--muted);font-weight:700}
@@ -126,7 +126,6 @@
   </header>
 
   <div class="datesel">
-    <div class="ds-label">Fecha</div>
     <div class="ds-wrap">
       <button class="ds-btn" id="dsBtn" type="button"><span id="dsText">Todas las fechas</span><span class="arrow">▼</span></button>
       <div class="ds-list" id="dsList"></div>
@@ -152,15 +151,15 @@ const FIELDS = [
   {key:'genero', off:3,  type:'donut',  tag:'',   title:'Género'},
   {key:'esquina',off:4,  type:'text',   tag:'',   title:'Esquina más cercana al domicilio'},
   {key:'comuna', off:5,  type:'bars',   tag:'',   title:'Comuna de residencia'},
-  {key:'p1',     off:6,  type:'bars',   tag:'P1', title:'Horario ideal en Viña del Mar'},
-  {key:'p2',     off:7,  type:'bars',   tag:'P2', title:'Circuito ideal'},
-  {key:'p3',     off:8,  type:'bars',   tag:'P3', title:'Opinión del circuito actual'},
-  {key:'p4',     off:9,  type:'bars',   tag:'P4', title:'Opinión del horario actual (9:00 a 12:00)'},
-  {key:'p5',     off:10, type:'bars',   tag:'P5', title:'Aumento de 7 a 11 minutos en viajes en auto'},
-  {key:'p6',     off:11, type:'bars',   tag:'P6', title:'Retomar ruta y horario en mayo 2027'},
-  {key:'p7',     off:12, type:'scale',  tag:'P7', title:'Importancia de espacios como CicloRecreoVía'},
-  {key:'p8',     off:13, type:'text',   tag:'P8', title:'Impacto de los 4 domingos suspendidos en noviembre'},
-  {key:'p9',     off:14, type:'text',   tag:'P9', title:'Comentarios finales'}
+  {key:'p1',     off:6,  type:'bars',   tag:'', title:'Horario ideal en Viña del Mar'},
+  {key:'p2',     off:7,  type:'bars',   tag:'', title:'Circuito ideal'},
+  {key:'p3',     off:8,  type:'bars',   tag:'', title:'Opinión del circuito actual'},
+  {key:'p4',     off:9,  type:'bars',   tag:'', title:'Opinión del horario actual (9:00 a 12:00)'},
+  {key:'p5',     off:10, type:'bars',   tag:'', title:'Aumento de 7 a 11 minutos en viajes en auto'},
+  {key:'p6',     off:11, type:'bars',   tag:'', title:'Retomar ruta y horario en mayo 2027'},
+  {key:'p7',     off:12, type:'scale',  tag:'', title:'Importancia de espacios como CicloRecreoVía'},
+  {key:'p8',     off:13, type:'text',   tag:'', title:'Impacto de los 4 domingos suspendidos en noviembre'},
+  {key:'p9',     off:14, type:'text',   tag:'', title:'Comentarios finales'}
 ];
 
 /* ================= ESTADO ================= */
@@ -352,18 +351,17 @@ function render(){
     const f = F(k), m = countBy(rows,k);
     if (['p1','p3','p4'].includes(k)) { h += donutCard('c'+k, f.title, f.tag, m); return; }
     const n = Object.values(m).reduce((a,b)=>a+b,0);
-    h += `<div class="card"><h2><span class="tag">${f.tag}</span>${f.title}</h2>${barsHTML(m, n)}</div>`;
+    h += `<div class="card"><h2>${f.title}</h2>${barsHTML(m, n)}</div>`;
   });
   const top = p7.filter(v=>v>=9).length, low = p7.filter(v=>v<=6).length;
   const f7 = F('p7');
-  h += `<div class="card wide"><h2><span class="tag">${f7.tag}</span>${f7.title}</h2>
+  h += `<div class="card wide"><h2>${f7.title}</h2>
     <div class="scale-stats"><div class="ss"><b>${avg7.toLocaleString('es-CL',{minimumFractionDigits:1,maximumFractionDigits:1})}</b><span>Promedio</span></div>
-    <div class="ss"><b>(${pct(top,p7.length)}%)</b><span>Nota 9 a 10</span></div>
-    <div class="ss"><b>(${pct(low,p7.length)}%)</b><span>Nota 1 a 6</span></div></div>
+</div>
     <div class="chartbox"><canvas id="cP7"></canvas></div></div>`;
   ['p8','p9'].forEach(k => {
     const f = F(k);
-    h += `<div class="card"><h2><span class="tag">${f.tag}</span>${f.title}</h2>${textHTML(f, rows)}</div>`;
+    h += `<div class="card"><h2>${f.title}</h2>${textHTML(f, rows)}</div>`;
   });
   h += `</div>`;
 
@@ -385,18 +383,18 @@ function render(){
   const s = [1,2,3,4,5,6,7,8,9,10], m7 = {}; p7.forEach(v=>m7[Math.round(v)]=(m7[Math.round(v)]||0)+1);
   charts.p7 = new Chart(document.getElementById('cP7'), {
     type:'bar',
-    data:{labels:s.map(String), datasets:[{data:s.map(k=>m7[k]||0), backgroundColor:s.map(k=>k>=9?'#f97316':k>=7?'#00b894':'#cbd5e1'), borderRadius:8}]},
+    data:{labels:s.map(String), datasets:[{data:s.map(k=>m7[k]||0), backgroundColor:'#00b894', borderRadius:8}]},
     options:barOpts(p7.length)
   });
 }
 
 function barOpts(total){
-  return {responsive:true, maintainAspectRatio:false, layout:{padding:{top:28}},
+  return {responsive:true, maintainAspectRatio:false, layout:{padding:{top:44}},
     scales:{x:{grid:{display:false}, ticks:{color:'#1e293b', font:{size:14, weight:'800'}}},
             y:{beginAtZero:true, grid:{color:'#e2e8f0'}, ticks:{precision:0, callback:v=>fmt(v)}}},
     plugins:{legend:{display:false},
       tooltip:{callbacks:{label:c=>` ${fmt(c.raw)} (${pct(c.raw,total)}%)`}},
-      datalabels:{anchor:'end', align:'end', color:'#1e293b', font:{size:14, weight:'900'},
+      datalabels:{anchor:'end', align:'end', color:'#1e293b', font:{size:12, weight:'900'},
         formatter:v=> v ? `${fmt(v)}\n(${pct(v,total)}%)` : '', textAlign:'center'}}};
 }
 
