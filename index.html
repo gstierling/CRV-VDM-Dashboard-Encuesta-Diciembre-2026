@@ -77,7 +77,17 @@
 
   .chartbox{position:relative;width:100%;height:300px}
   .chartbox.tall{height:340px}
-  .scale-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+  .kpis.one{grid-template-columns:1fr}
+  .card .n{margin-top:10px}
+  .legend{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+  .lg{display:flex;align-items:center;gap:10px}
+  .sw{width:16px;height:16px;border-radius:5px;flex:0 0 16px}
+  .lg-l{flex:1;font-size:16px;font-weight:700;line-height:1.25}
+  .lg-v{font-size:16px;font-weight:900;white-space:nowrap}
+  .lg-v small{color:var(--muted);font-weight:700;font-size:14px;margin-left:4px}
+  .card h2 + .opt, .card h2 + .tlist{margin-top:14px}
+  .card > h2 + .opt{margin-top:14px}
+  .scale-stats{margin-top:14px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
   .ss{background:var(--panel2);border-radius:12px;padding:10px;text-align:center}
   .ss b{display:block;font-size:26px;font-weight:900;color:var(--orange)}
   .ss span{font-size:12.5px;color:var(--muted);font-weight:700}
@@ -97,6 +107,7 @@
   @media (min-width:700px){
     body{padding:22px 22px 50px}
     .kpis{grid-template-columns:repeat(4,1fr)}
+    .kpis.one{grid-template-columns:minmax(0,360px)}
   }
   @media (min-width:1000px){
     .grid{grid-template-columns:1fr 1fr}
@@ -109,7 +120,7 @@
   <header>
     <div class="brand">CicloRecreoVía · Viña del Mar</div>
     <h1>Encuesta usuarios <span>DICIEMBRE 2026</span></h1>
-    <div class="status"><span class="dot" id="dot"></span><span id="status">Cargando datos…</span></div>
+    <div class="status" id="statusRow"><span class="dot" id="dot"></span><span id="status">Cargando datos…</span></div>
   </header>
 
   <div class="datesel">
@@ -200,6 +211,7 @@ function load(){
   document.body.appendChild(s);
 }
 function fail(msg){
+  document.getElementById('statusRow').style.display = '';
   document.getElementById('dot').classList.add('err');
   document.getElementById('status').textContent = msg + ' · reintentando…';
   if (!ROWS.length) document.getElementById('content').innerHTML = `<div class="loader">${esc(msg)}</div>`;
@@ -222,9 +234,7 @@ function ingest(table){
     });
     ROWS.push(row);
   });
-  document.getElementById('dot').classList.remove('err');
-  const now = new Date();
-  document.getElementById('status').textContent = `${fmt(ROWS.length)} encuestas en total · actualizado ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  document.getElementById('statusRow').style.display = 'none';
   buildDateList();
   render();
 }
@@ -282,6 +292,31 @@ function textHTML(f, rows){
 }
 const ageNum = s => { const m = String(s).match(/\d+/); return m ? +m[0] : 999; };
 
+const PAL = ['#f97316','#00b894','#3b82f6','#eab308','#8b5cf6','#ec4899','#14b8a6','#ef4444','#64748b','#84cc16','#0ea5e9','#d946ef'];
+const DONUTS = [];
+function donutCard(id, title, tag, map, opts={}){
+  let keys = Object.keys(map);
+  keys.sort(opts.sort || ((a,b)=>map[b]-map[a]));
+  const total = keys.reduce((t,k)=>t+map[k],0);
+  const colors = keys.map((k,i)=> opts.color ? opts.color(k,i) : PAL[i%PAL.length]);
+  DONUTS.push({id, keys, values:keys.map(k=>map[k]), colors, total});
+  const leg = keys.map((k,i)=>`<div class="lg"><span class="sw" style="background:${colors[i]}"></span><span class="lg-l">${esc(k)}</span><span class="lg-v">${fmt(map[k])}<small>${pct(map[k],total)}%</small></span></div>`).join('');
+  return `<div class="card"><h2>${tag?`<span class="tag">${tag}</span>`:''}${title}</h2>
+    ${total?`<div class="chartbox"><canvas id="${id}"></canvas></div><div class="legend">${leg}</div>`:'<div class="empty">Sin respuestas para esta fecha.</div>'}</div>`;
+}
+function drawDonut(d){
+  const el = document.getElementById(d.id); if (!el) return;
+  charts[d.id] = new Chart(el, {
+    type:'doughnut',
+    data:{labels:d.keys, datasets:[{data:d.values, backgroundColor:d.colors, borderColor:'#ffffff', borderWidth:3}]},
+    options:{responsive:true, maintainAspectRatio:false, cutout:'55%',
+      plugins:{legend:{display:false},
+        tooltip:{callbacks:{label:c=>` ${c.label}: ${fmt(c.raw)} (${pct(c.raw,d.total)}%)`}},
+        datalabels:{color:'#ffffff', font:{size:17, weight:'900'},
+          formatter:v=> (v*100/d.total)>=5 ? `${pct(v,d.total)}%` : ''}}}
+  });
+}
+
 function render(){
   const rows = selectedDate==='ALL' ? ROWS : ROWS.filter(r => r.key===selectedDate);
   const sig = selectedDate + '|' + rows.length + '|' + (rows.length? rows[rows.length-1].date.getTime():0) + '|' + JSON.stringify(expanded);
@@ -289,21 +324,14 @@ function render(){
   lastSig = sig;
 
   Object.values(charts).forEach(c => c.destroy()); charts = {};
+  DONUTS.length = 0;
   const total = rows.length;
-  const H = f => (HEADERS[TS_IDX+f.off] || '').split('\n')[0];
   const F = k => FIELDS.find(f=>f.key===k);
-
-  // KPIs
-  const vigias = new Set(rows.map(r=>r.vigia.toLowerCase()).filter(Boolean)).size;
   const p7 = rows.map(r=>r.p7).filter(v=>v!=null);
   const avg7 = p7.length ? (p7.reduce((a,b)=>a+b,0)/p7.length) : 0;
-  const vina = rows.filter(r=>/viña/i.test(r.comuna)).length;
 
-  let h = `<div class="kpis">
+  let h = `<div class="kpis one">
     <div class="kpi main"><div class="k-lbl">Encuestas</div><div class="k-val">${fmt(total)}</div><div class="k-sub">${selectedDate==='ALL'?'todas las fechas':'en la fecha'}</div></div>
-    <div class="kpi teal"><div class="k-lbl">Vigías encuestadores</div><div class="k-val">${fmt(vigias)}</div><div class="k-sub">promedio ${vigias?(total/vigias).toLocaleString('es-CL',{maximumFractionDigits:1}):0} por Vigía</div></div>
-    <div class="kpi main"><div class="k-lbl">Importancia promedio (P7)</div><div class="k-val">${avg7.toLocaleString('es-CL',{minimumFractionDigits:1,maximumFractionDigits:1})}</div><div class="k-sub">escala de 1 a 10</div></div>
-    <div class="kpi teal"><div class="k-lbl">Residentes de Viña del Mar</div><div class="k-val">${pct(vina,total)}%</div><div class="k-sub">${fmt(vina)} encuestados</div></div>
   </div>`;
 
   if (!total){
@@ -312,38 +340,39 @@ function render(){
   }
 
   // Perfil
-  h += `<div class="section-title">Perfil del encuestado</div><div class="grid">
-    <div class="card"><h2>${F('edad').title}</h2><div class="q">${esc(H(F('edad')))}</div><div class="chartbox"><canvas id="cEdad"></canvas></div></div>
-    <div class="card"><h2>${F('genero').title}</h2><div class="q">${esc(H(F('genero')))}</div><div class="chartbox"><canvas id="cGenero"></canvas></div></div>
-    <div class="card"><h2>${F('comuna').title}</h2><div class="q">${esc(H(F('comuna')))}</div>${barsHTML(countBy(rows,'comuna'), total)}</div>
-    <div class="card"><h2>${F('esquina').title}</h2><div class="q">${esc(H(F('esquina')))}</div>${textHTML(F('esquina'), rows)}</div>
-  </div>`;
+  h += `<div class="section-title">Perfil del encuestado</div><div class="grid">`;
+  h += donutCard('cEdad', F('edad').title, '', countBy(rows,'edad'), {sort:(a,b)=>ageNum(a)-ageNum(b)});
+  h += donutCard('cGenero', F('genero').title, '', countBy(rows,'genero'),
+        {sort:(a,b)=>a.localeCompare(b), color:(k,i)=>/fem/i.test(k)?'#f97316':/mas/i.test(k)?'#00b894':PAL[(i+2)%PAL.length]});
+  h += `<div class="card wide"><h2>${F('comuna').title}</h2>${barsHTML(countBy(rows,'comuna'), total)}</div></div>`;
 
   // Preguntas
   h += `<div class="section-title">Resultados de la encuesta</div><div class="grid">`;
   ['p1','p2','p3','p4','p5','p6'].forEach(k => {
-    const f = F(k), m = countBy(rows,k), n = Object.values(m).reduce((a,b)=>a+b,0);
-    h += `<div class="card"><h2><span class="tag">${f.tag}</span>${f.title}</h2><div class="q">${esc(H(f))}</div>
+    const f = F(k), m = countBy(rows,k);
+    if (['p1','p3','p4'].includes(k)) { h += donutCard('c'+k, f.title, f.tag, m); return; }
+    const n = Object.values(m).reduce((a,b)=>a+b,0);
+    h += `<div class="card"><h2><span class="tag">${f.tag}</span>${f.title}</h2>
       <div class="n">${fmt(n)} respuestas</div>${barsHTML(m, n)}</div>`;
   });
   const top = p7.filter(v=>v>=9).length, low = p7.filter(v=>v<=6).length;
   const f7 = F('p7');
-  h += `<div class="card wide"><h2><span class="tag">${f7.tag}</span>${f7.title}</h2><div class="q">${esc(H(f7))}</div>
+  h += `<div class="card wide"><h2><span class="tag">${f7.tag}</span>${f7.title}</h2>
     <div class="scale-stats"><div class="ss"><b>${avg7.toLocaleString('es-CL',{minimumFractionDigits:1,maximumFractionDigits:1})}</b><span>Promedio</span></div>
     <div class="ss"><b>${pct(top,p7.length)}%</b><span>Nota 9 a 10</span></div>
     <div class="ss"><b>${pct(low,p7.length)}%</b><span>Nota 1 a 6</span></div></div>
     <div class="chartbox"><canvas id="cP7"></canvas></div></div>`;
   ['p8','p9'].forEach(k => {
     const f = F(k);
-    h += `<div class="card"><h2><span class="tag">${f.tag}</span>${f.title}</h2><div class="q">${esc(H(f))}</div>${textHTML(f, rows)}</div>`;
+    h += `<div class="card"><h2><span class="tag">${f.tag}</span>${f.title}</h2>${textHTML(f, rows)}</div>`;
   });
   h += `</div>`;
 
   // Vigías
   const fv = F('vigia'), single = selectedDate!=='ALL';
   h += `<div class="section-title">Trabajo de campo</div><div class="grid">
-    <div class="card wide"><h2>${fv.title}</h2><div class="q">${esc(H(fv))}</div>
-    ${single?`<div class="legend-note" style="margin-bottom:12px">En amarillo: Vigías con menos de ${META_VIGIA} encuestas en la fecha.</div>`:''}
+    <div class="card wide"><h2>${fv.title}</h2>
+    ${single?`<div class="legend-note" style="margin:8px 0 12px">En amarillo: Vigías con menos de ${META_VIGIA} encuestas en la fecha.</div>`:''}
     ${barsHTML(countBy(rows,'vigia'), total, single?{meta:META_VIGIA}:{})}</div></div>`;
 
   document.getElementById('content').innerHTML = h;
@@ -351,26 +380,7 @@ function render(){
     expanded[b.dataset.k] = !expanded[b.dataset.k]; render();
   }));
 
-  // Gráfico edad
-  const mEdad = countBy(rows,'edad');
-  const eKeys = Object.keys(mEdad).sort((a,b)=>ageNum(a)-ageNum(b));
-  charts.edad = new Chart(document.getElementById('cEdad'), {
-    type:'bar',
-    data:{labels:eKeys, datasets:[{data:eKeys.map(k=>mEdad[k]), backgroundColor:'#00b894', borderRadius:8}]},
-    options:barOpts(total)
-  });
-
-  // Gráfico género
-  const mG = countBy(rows,'genero');
-  const gKeys = Object.keys(mG).sort();
-  charts.genero = new Chart(document.getElementById('cGenero'), {
-    type:'doughnut',
-    data:{labels:gKeys, datasets:[{data:gKeys.map(k=>mG[k]), backgroundColor:gKeys.map(k=>/fem/i.test(k)?'#f97316':/mas/i.test(k)?'#00b894':'#94a3b8'), borderColor:'#ffffff', borderWidth:4}]},
-    options:{responsive:true, maintainAspectRatio:false, cutout:'55%',
-      plugins:{legend:{position:'bottom', labels:{color:'#1e293b', font:{size:16, weight:'800'}, padding:18}},
-        tooltip:{callbacks:{label:c=>` ${c.label}: ${fmt(c.raw)} (${pct(c.raw,total)}%)`}},
-        datalabels:{color:'#ffffff', font:{size:18, weight:'900'}, formatter:v=>`${pct(v,total)}%`}}}
-  });
+  DONUTS.forEach(drawDonut);
 
   // Gráfico P7
   const s = [1,2,3,4,5,6,7,8,9,10], m7 = {}; p7.forEach(v=>m7[Math.round(v)]=(m7[Math.round(v)]||0)+1);
