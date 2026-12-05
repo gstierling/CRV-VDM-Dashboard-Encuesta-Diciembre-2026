@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CRV-VDM · Encuesta usuarios DICIEMBRE 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<style>
+  :root{
+    --bg:#f3f6fa; --panel:#ffffff; --panel2:#eef2f7; --line:#dde3ec;
+    --txt:#1e293b; --muted:#64748b; --orange:#f97316; --teal:#00b894;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--txt);font-family:'Nunito',system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{min-height:100vh;padding:14px 12px 40px}
+  .wrap{max-width:1300px;margin:0 auto}
+
+  header{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
+  .brand{font-size:15px;font-weight:800;letter-spacing:.5px;color:var(--teal)}
+  h1{font-size:clamp(22px,5.5vw,34px);font-weight:900;line-height:1.15}
+  h1 span{color:var(--orange)}
+  .status{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal)}
+  .dot.err{background:#ef4444;box-shadow:0 0 8px #ef4444}
+
+  /* ===== Selector de fechas (custom) ===== */
+  .datesel{position:sticky;top:0;z-index:50;background:var(--bg);padding:8px 0 12px}
+  .ds-label{font-size:14px;font-weight:800;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.6px}
+  .ds-btn{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;
+    background:var(--panel);border:2px solid var(--orange);border-radius:14px;color:var(--txt);
+    font-family:inherit;font-size:20px;font-weight:800;padding:14px 18px;cursor:pointer}
+  .ds-btn .arrow{color:var(--orange);font-size:18px;transition:transform .2s}
+  .ds-btn.open .arrow{transform:rotate(180deg)}
+  .ds-list{display:none;position:absolute;left:0;right:0;margin-top:6px;background:var(--panel);
+    border:2px solid var(--orange);border-radius:14px;max-height:60vh;overflow-y:auto;box-shadow:0 14px 40px rgba(15,23,42,.18)}
+  .ds-list.show{display:block}
+  .ds-opt{display:flex;justify-content:space-between;align-items:center;padding:15px 18px;font-size:19px;font-weight:700;
+    border-bottom:1px solid var(--line);cursor:pointer}
+  .ds-opt:last-child{border-bottom:none}
+  .ds-opt:hover{background:var(--panel2)}
+  .ds-opt.sel{color:var(--orange)}
+  .ds-opt small{font-size:15px;color:var(--muted);font-weight:700}
+  .ds-wrap{position:relative}
+
+  /* ===== KPIs ===== */
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 14px;box-shadow:0 2px 10px rgba(15,23,42,.05)}
+  .kpi .k-lbl{font-size:14px;color:var(--muted);font-weight:700;line-height:1.2}
+  .kpi .k-val{font-size:clamp(32px,9vw,48px);font-weight:900;line-height:1.1;margin-top:6px}
+  .kpi .k-sub{font-size:13px;color:var(--muted);font-weight:600;margin-top:2px}
+  .kpi.main .k-val{color:var(--orange)}
+  .kpi.teal .k-val{color:var(--teal)}
+
+  /* ===== Tarjetas ===== */
+  .grid{display:grid;grid-template-columns:1fr;gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 14px;box-shadow:0 2px 10px rgba(15,23,42,.05)}
+  .card h2{font-size:20px;font-weight:900;line-height:1.2}
+  .card h2 .tag{color:var(--orange);margin-right:6px}
+  .card .q{font-size:13.5px;color:var(--muted);font-weight:600;margin:6px 0 12px;line-height:1.35}
+  .card .n{font-size:14px;color:var(--teal);font-weight:800;margin-bottom:12px}
+  .section-title{font-size:15px;font-weight:900;color:var(--teal);text-transform:uppercase;letter-spacing:1px;margin:22px 0 10px}
+
+  /* barras HTML */
+  .opt{margin-bottom:14px}
+  .opt-top{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-bottom:6px}
+  .opt-lbl{font-size:16.5px;font-weight:700;line-height:1.25}
+  .opt-val{font-size:16px;font-weight:900;white-space:nowrap;color:var(--txt)}
+  .opt-val small{color:var(--muted);font-weight:700;font-size:14px;margin-left:4px}
+  .track{height:16px;background:var(--panel2);border-radius:10px;overflow:hidden}
+  .fill{height:100%;background:var(--teal);border-radius:10px;transition:width .5s}
+  .fill.top{background:var(--orange)}
+  .fill.low{background:#f59e0b}
+  .legend-note{font-size:13px;color:var(--muted);font-weight:600;margin-top:4px}
+
+  .chartbox{position:relative;width:100%;height:300px}
+  .chartbox.tall{height:340px}
+  .scale-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+  .ss{background:var(--panel2);border-radius:12px;padding:10px;text-align:center}
+  .ss b{display:block;font-size:26px;font-weight:900;color:var(--orange)}
+  .ss span{font-size:12.5px;color:var(--muted);font-weight:700}
+
+  /* textos */
+  .tlist{display:flex;flex-direction:column;gap:8px}
+  .titem{background:var(--panel2);border-radius:12px;padding:12px 14px;border-left:4px solid var(--teal)}
+  .titem p{font-size:16px;line-height:1.4;font-weight:600;word-break:break-word}
+  .titem .meta{font-size:13px;color:var(--muted);font-weight:700;margin-top:6px}
+  .more{margin-top:10px;width:100%;background:transparent;border:2px solid var(--teal);color:var(--teal);
+    font-family:inherit;font-size:16px;font-weight:800;padding:12px;border-radius:12px;cursor:pointer}
+  .empty{color:var(--muted);font-size:16px;font-weight:700;padding:10px 0}
+
+  .loader{text-align:center;padding:60px 10px;color:var(--muted);font-size:18px;font-weight:700}
+  footer{margin-top:26px;text-align:center;color:var(--muted);font-size:13px;font-weight:600}
+
+  @media (min-width:700px){
+    body{padding:22px 22px 50px}
+    .kpis{grid-template-columns:repeat(4,1fr)}
+  }
+  @media (min-width:1000px){
+    .grid{grid-template-columns:1fr 1fr}
+    .card.wide{grid-column:1/-1}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">CicloRecreoVía · Viña del Mar</div>
+    <h1>Encuesta usuarios <span>DICIEMBRE 2026</span></h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="status">Cargando datos…</span></div>
+  </header>
+
+  <div class="datesel">
+    <div class="ds-label">Fecha</div>
+    <div class="ds-wrap">
+      <button class="ds-btn" id="dsBtn" type="button"><span id="dsText">Todas las fechas</span><span class="arrow">▼</span></button>
+      <div class="ds-list" id="dsList"></div>
+    </div>
+  </div>
+
+  <div id="content"><div class="loader">Cargando encuestas…</div></div>
+
+  <footer>Actualización automática cada 30 segundos · CicloRecreoVía</footer>
+</div>
+
+<script>
+/* ================= CONFIGURACIÓN ================= */
+const SHEET_ID = '1Zpids5Mc1eqWdwDn1nOyasIxXNUVmIp0gSzjIoxIXaQ';   // ID de la planilla de respuestas
+const GID      = '';               // vacío = primera pestaña (respuestas)
+const REFRESH_MS = 30000;
+const META_VIGIA = 5;              // mínimo de encuestas por Vigía por turno
+
+/* Estructura del formulario (posición relativa a "Marca temporal") */
+const FIELDS = [
+  {key:'vigia',  off:1,  type:'vigia',  tag:'',   title:'Encuestas por Vigía'},
+  {key:'edad',   off:2,  type:'age',    tag:'',   title:'Edad del encuestado'},
+  {key:'genero', off:3,  type:'donut',  tag:'',   title:'Género'},
+  {key:'esquina',off:4,  type:'text',   tag:'',   title:'Esquina más cercana al domicilio'},
+  {key:'comuna', off:5,  type:'bars',   tag:'',   title:'Comuna de residencia'},
+  {key:'p1',     off:6,  type:'bars',   tag:'P1', title:'Horario ideal en Viña del Mar'},
+  {key:'p2',     off:7,  type:'bars',   tag:'P2', title:'Circuito ideal'},
+  {key:'p3',     off:8,  type:'bars',   tag:'P3', title:'Opinión del circuito actual'},
+  {key:'p4',     off:9,  type:'bars',   tag:'P4', title:'Opinión del horario actual (9:00 a 12:00)'},
+  {key:'p5',     off:10, type:'bars',   tag:'P5', title:'Aumento de 7 a 11 minutos en viajes en auto'},
+  {key:'p6',     off:11, type:'bars',   tag:'P6', title:'Retomar ruta y horario en mayo 2027'},
+  {key:'p7',     off:12, type:'scale',  tag:'P7', title:'Importancia de espacios como CicloRecreoVía'},
+  {key:'p8',     off:13, type:'text',   tag:'P8', title:'Impacto de los 4 domingos suspendidos en noviembre'},
+  {key:'p9',     off:14, type:'text',   tag:'P9', title:'Comentarios finales'}
+];
+
+/* ================= ESTADO ================= */
+let ROWS = [], HEADERS = [], TS_IDX = 0;
+let selectedDate = (()=>{ try{return localStorage.getItem('crvVdmDic26Fecha')||'ALL'}catch(e){return 'ALL'} })();
+let lastSig = '';
+let charts = {};
+const expanded = {};
+
+Chart.register(ChartDataLabels);
+Chart.defaults.font.family = "'Nunito', sans-serif";
+Chart.defaults.color = '#64748b';
+
+/* ================= UTILIDADES ================= */
+const fmt = n => Number(n).toLocaleString('es-CL');
+const pct = (a,b) => b ? (a*100/b).toLocaleString('es-CL',{maximumFractionDigits:1}) : '0';
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DIAS = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const pad = n => String(n).padStart(2,'0');
+const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dateLabel = k => { const [y,m,d]=k.split('-').map(Number); const dt=new Date(y,m-1,d);
+  return `${DIAS[dt.getDay()]} ${pad(d)}-${pad(m)}-${y}`; };
+
+function parseGvizDate(v, f){
+  if (typeof v === 'string'){
+    const m = v.match(/Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+),(\d+))?/);
+    if (m) return new Date(+m[1],+m[2],+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0));
+  }
+  const s = f || v;
+  if (typeof s === 'string'){ // dd/mm/yyyy hh:mm:ss (formato chileno)
+    const m = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (m) return new Date(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0));
+  }
+  return null;
+}
+const cellStr = c => { if(!c) return ''; const v = (c.f!=null && typeof c.v!=='string') ? c.f : c.v; return v==null?'':String(v).trim(); };
+
+/* ================= CARGA (JSONP gviz) ================= */
+function load(){
+  const cb = 'gviz_cb_' + Date.now();
+  const s = document.createElement('script');
+  const timer = setTimeout(()=>fail('Sin respuesta de la planilla'), 20000);
+  window[cb] = resp => {
+    clearTimeout(timer); delete window[cb]; s.remove();
+    if (!resp || resp.status==='error'){ fail('La planilla no es accesible (¿compartida como "cualquier persona con el enlace"?)'); return; }
+    ingest(resp.table);
+  };
+  s.onerror = ()=>{ clearTimeout(timer); fail('Error de conexión'); };
+  s.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${cb}&headers=1${GID?'&gid='+GID:''}&_=${Date.now()}`;
+  document.body.appendChild(s);
+}
+function fail(msg){
+  document.getElementById('dot').classList.add('err');
+  document.getElementById('status').textContent = msg + ' · reintentando…';
+  if (!ROWS.length) document.getElementById('content').innerHTML = `<div class="loader">${esc(msg)}</div>`;
+}
+
+function ingest(table){
+  HEADERS = table.cols.map(c => (c.label||'').trim());
+  TS_IDX = Math.max(0, HEADERS.findIndex(h => /marca temporal|timestamp/i.test(h)));
+  ROWS = [];
+  (table.rows||[]).forEach(r => {
+    const c = r.c || [];
+    const tc = c[TS_IDX];
+    const d = tc ? parseGvizDate(tc.v, tc.f) : null;
+    if (!d) return;
+    const row = { date:d, key:dateKey(d) };
+    FIELDS.forEach(f => {
+      const cell = c[TS_IDX+f.off];
+      if (f.type==='scale'){ const n = cell ? parseFloat(cell.v) : NaN; row[f.key] = isNaN(n) ? null : n; }
+      else row[f.key] = cellStr(cell);
+    });
+    ROWS.push(row);
+  });
+  document.getElementById('dot').classList.remove('err');
+  const now = new Date();
+  document.getElementById('status').textContent = `${fmt(ROWS.length)} encuestas en total · actualizado ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  buildDateList();
+  render();
+}
+
+/* ================= SELECTOR DE FECHAS ================= */
+function buildDateList(){
+  const counts = {};
+  ROWS.forEach(r => counts[r.key] = (counts[r.key]||0)+1);
+  const keys = Object.keys(counts).sort().reverse();
+  if (selectedDate!=='ALL' && !counts[selectedDate] && ROWS.length) { /* se mantiene la fecha elegida aunque aún no tenga datos */ }
+  const opts = [{k:'ALL', l:'Todas las fechas', n:ROWS.length}].concat(keys.map(k=>({k, l:dateLabel(k), n:counts[k]})));
+  if (selectedDate!=='ALL' && !counts[selectedDate]) opts.push({k:selectedDate, l:dateLabel(selectedDate), n:0});
+  document.getElementById('dsList').innerHTML = opts.map(o =>
+    `<div class="ds-opt ${o.k===selectedDate?'sel':''}" data-k="${o.k}"><span>${o.l}</span><small>${fmt(o.n)}</small></div>`).join('');
+  document.getElementById('dsText').textContent = selectedDate==='ALL' ? 'Todas las fechas' : dateLabel(selectedDate);
+}
+const dsBtn = document.getElementById('dsBtn'), dsList = document.getElementById('dsList');
+dsBtn.addEventListener('click', e => { e.stopPropagation(); dsList.classList.toggle('show'); dsBtn.classList.toggle('open'); });
+dsList.addEventListener('click', e => {
+  const o = e.target.closest('.ds-opt'); if (!o) return;
+  selectedDate = o.dataset.k;
+  try{ localStorage.setItem('crvVdmDic26Fecha', selectedDate); }catch(err){}
+  dsList.classList.remove('show'); dsBtn.classList.remove('open');
+  buildDateList(); lastSig=''; render();
+});
+document.addEventListener('click', () => { dsList.classList.remove('show'); dsBtn.classList.remove('open'); });
+
+/* ================= RENDER ================= */
+function countBy(rows, key){
+  const m = {};
+  rows.forEach(r => { const v = r[key]; if (v) m[v]=(m[v]||0)+1; });
+  return m;
+}
+function barsHTML(map, total, opts={}){
+  let entries = Object.entries(map);
+  if (opts.sort) entries.sort(opts.sort); else entries.sort((a,b)=>b[1]-a[1]);
+  if (!entries.length) return '<div class="empty">Sin respuestas para esta fecha.</div>';
+  const max = Math.max(...entries.map(e=>e[1]));
+  return entries.map(([lbl,n]) => {
+    let cls = n===max ? 'top' : '';
+    if (opts.meta && n < opts.meta) cls = 'low';
+    return `<div class="opt"><div class="opt-top"><span class="opt-lbl">${esc(lbl)}</span>
+      <span class="opt-val">${fmt(n)}<small>${pct(n,total)}%</small></span></div>
+      <div class="track"><div class="fill ${cls}" style="width:${(n*100/max).toFixed(1)}%"></div></div></div>`;
+  }).join('');
+}
+function textHTML(f, rows){
+  const items = rows.filter(r => r[f.key]).sort((a,b)=>b.date-a.date);
+  if (!items.length) return '<div class="empty">Sin respuestas para esta fecha.</div>';
+  const lim = expanded[f.key] ? items.length : 15;
+  let h = '<div class="tlist">' + items.slice(0,lim).map(r =>
+    `<div class="titem"><p>${esc(r[f.key])}</p><div class="meta">${esc(r.vigia||'—')} · ${pad(r.date.getDate())}-${pad(r.date.getMonth()+1)} ${pad(r.date.getHours())}:${pad(r.date.getMinutes())}${f.key==='esquina'&&r.comuna?' · '+esc(r.comuna):''}</div></div>`).join('') + '</div>';
+  if (items.length > 15) h += `<button class="more" data-k="${f.key}">${expanded[f.key]?'Ver menos':'Ver todas ('+fmt(items.length)+')'}</button>`;
+  return h;
+}
+const ageNum = s => { const m = String(s).match(/\d+/); return m ? +m[0] : 999; };
+
+function render(){
+  const rows = selectedDate==='ALL' ? ROWS : ROWS.filter(r => r.key===selectedDate);
+  const sig = selectedDate + '|' + rows.length + '|' + (rows.length? rows[rows.length-1].date.getTime():0) + '|' + JSON.stringify(expanded);
+  if (sig === lastSig) return;
+  lastSig = sig;
+
+  Object.values(charts).forEach(c => c.destroy()); charts = {};
+  const total = rows.length;
+  const H = f => (HEADERS[TS_IDX+f.off] || '').split('\n')[0];
+  const F = k => FIELDS.find(f=>f.key===k);
+
+  // KPIs
+  const vigias = new Set(rows.map(r=>r.vigia.toLowerCase()).filter(Boolean)).size;
+  const p7 = rows.map(r=>r.p7).filter(v=>v!=null);
+  const avg7 = p7.length ? (p7.reduce((a,b)=>a+b,0)/p7.length) : 0;
+  const vina = rows.filter(r=>/viña/i.test(r.comuna)).length;
+
+  let h = `<div class="kpis">
+    <div class="kpi main"><div class="k-lbl">Encuestas</div><div class="k-val">${fmt(total)}</div><div class="k-sub">${selectedDate==='ALL'?'todas las fechas':'en la fecha'}</div></div>
+    <div class="kpi teal"><div class="k-lbl">Vigías encuestadores</div><div class="k-val">${fmt(vigias)}</div><div class="k-sub">promedio ${vigias?(total/vigias).toLocaleString('es-CL',{maximumFractionDigits:1}):0} por Vigía</div></div>
+    <div class="kpi main"><div class="k-lbl">Importancia promedio (P7)</div><div class="k-val">${avg7.toLocaleString('es-CL',{minimumFractionDigits:1,maximumFractionDigits:1})}</div><div class="k-sub">escala de 1 a 10</div></div>
+    <div class="kpi teal"><div class="k-lbl">Residentes de Viña del Mar</div><div class="k-val">${pct(vina,total)}%</div><div class="k-sub">${fmt(vina)} encuestados</div></div>
+  </div>`;
+
+  if (!total){
+    document.getElementById('content').innerHTML = h + '<div class="card"><div class="empty">No hay encuestas para la fecha seleccionada.</div></div>';
+    return;
+  }
+
+  // Perfil
+  h += `<div class="section-title">Perfil del encuestado</div><div class="grid">
+    <div class="card"><h2>${F('edad').title}</h2><div class="q">${esc(H(F('edad')))}</div><div class="chartbox"><canvas id="cEdad"></canvas></div></div>
+    <div class="card"><h2>${F('genero').title}</h2><div class="q">${esc(H(F('genero')))}</div><div class="chartbox"><canvas id="cGenero"></canvas></div></div>
+    <div class="card"><h2>${F('comuna').title}</h2><div class="q">${esc(H(F('comuna')))}</div>${barsHTML(countBy(rows,'comuna'), total)}</div>
+    <div class="card"><h2>${F('esquina').title}</h2><div class="q">${esc(H(F('esquina')))}</div>${textHTML(F('esquina'), rows)}</div>
+  </div>`;
+
+  // Preguntas
+  h += `<div class="section-title">Resultados de la encuesta</div><div class="grid">`;
+  ['p1','p2','p3','p4','p5','p6'].forEach(k => {
+    const f = F(k), m = countBy(rows,k), n = Object.values(m).reduce((a,b)=>a+b,0);
+    h += `<div class="card"><h2><span class="tag">${f.tag}</span>${f.title}</h2><div class="q">${esc(H(f))}</div>
+      <div class="n">${fmt(n)} respuestas</div>${barsHTML(m, n)}</div>`;
+  });
+  const top = p7.filter(v=>v>=9).length, low = p7.filter(v=>v<=6).length;
+  const f7 = F('p7');
+  h += `<div class="card wide"><h2><span class="tag">${f7.tag}</span>${f7.title}</h2><div class="q">${esc(H(f7))}</div>
+    <div class="scale-stats"><div class="ss"><b>${avg7.toLocaleString('es-CL',{minimumFractionDigits:1,maximumFractionDigits:1})}</b><span>Promedio</span></div>
+    <div class="ss"><b>${pct(top,p7.length)}%</b><span>Nota 9 a 10</span></div>
+    <div class="ss"><b>${pct(low,p7.length)}%</b><span>Nota 1 a 6</span></div></div>
+    <div class="chartbox"><canvas id="cP7"></canvas></div></div>`;
+  ['p8','p9'].forEach(k => {
+    const f = F(k);
+    h += `<div class="card"><h2><span class="tag">${f.tag}</span>${f.title}</h2><div class="q">${esc(H(f))}</div>${textHTML(f, rows)}</div>`;
+  });
+  h += `</div>`;
+
+  // Vigías
+  const fv = F('vigia'), single = selectedDate!=='ALL';
+  h += `<div class="section-title">Trabajo de campo</div><div class="grid">
+    <div class="card wide"><h2>${fv.title}</h2><div class="q">${esc(H(fv))}</div>
+    ${single?`<div class="legend-note" style="margin-bottom:12px">En amarillo: Vigías con menos de ${META_VIGIA} encuestas en la fecha.</div>`:''}
+    ${barsHTML(countBy(rows,'vigia'), total, single?{meta:META_VIGIA}:{})}</div></div>`;
+
+  document.getElementById('content').innerHTML = h;
+  document.querySelectorAll('.more').forEach(b => b.addEventListener('click', () => {
+    expanded[b.dataset.k] = !expanded[b.dataset.k]; render();
+  }));
+
+  // Gráfico edad
+  const mEdad = countBy(rows,'edad');
+  const eKeys = Object.keys(mEdad).sort((a,b)=>ageNum(a)-ageNum(b));
+  charts.edad = new Chart(document.getElementById('cEdad'), {
+    type:'bar',
+    data:{labels:eKeys, datasets:[{data:eKeys.map(k=>mEdad[k]), backgroundColor:'#00b894', borderRadius:8}]},
+    options:barOpts(total)
+  });
+
+  // Gráfico género
+  const mG = countBy(rows,'genero');
+  const gKeys = Object.keys(mG).sort();
+  charts.genero = new Chart(document.getElementById('cGenero'), {
+    type:'doughnut',
+    data:{labels:gKeys, datasets:[{data:gKeys.map(k=>mG[k]), backgroundColor:gKeys.map(k=>/fem/i.test(k)?'#f97316':/mas/i.test(k)?'#00b894':'#94a3b8'), borderColor:'#ffffff', borderWidth:4}]},
+    options:{responsive:true, maintainAspectRatio:false, cutout:'55%',
+      plugins:{legend:{position:'bottom', labels:{color:'#1e293b', font:{size:16, weight:'800'}, padding:18}},
+        tooltip:{callbacks:{label:c=>` ${c.label}: ${fmt(c.raw)} (${pct(c.raw,total)}%)`}},
+        datalabels:{color:'#ffffff', font:{size:18, weight:'900'}, formatter:v=>`${pct(v,total)}%`}}}
+  });
+
+  // Gráfico P7
+  const s = [1,2,3,4,5,6,7,8,9,10], m7 = {}; p7.forEach(v=>m7[Math.round(v)]=(m7[Math.round(v)]||0)+1);
+  charts.p7 = new Chart(document.getElementById('cP7'), {
+    type:'bar',
+    data:{labels:s.map(String), datasets:[{data:s.map(k=>m7[k]||0), backgroundColor:s.map(k=>k>=9?'#f97316':k>=7?'#00b894':'#cbd5e1'), borderRadius:8}]},
+    options:barOpts(p7.length)
+  });
+}
+
+function barOpts(total){
+  return {responsive:true, maintainAspectRatio:false, layout:{padding:{top:28}},
+    scales:{x:{grid:{display:false}, ticks:{color:'#1e293b', font:{size:14, weight:'800'}}},
+            y:{beginAtZero:true, grid:{color:'#e2e8f0'}, ticks:{precision:0, callback:v=>fmt(v)}}},
+    plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:c=>` ${fmt(c.raw)} (${pct(c.raw,total)}%)`}},
+      datalabels:{anchor:'end', align:'end', color:'#1e293b', font:{size:14, weight:'900'},
+        formatter:v=> v ? `${fmt(v)}\n${pct(v,total)}%` : '', textAlign:'center'}}};
+}
+
+load();
+setInterval(load, REFRESH_MS);
+</script>
+</body>
+</html>
