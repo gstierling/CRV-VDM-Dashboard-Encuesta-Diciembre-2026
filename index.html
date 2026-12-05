@@ -20,7 +20,7 @@
 
   header{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
   .brand{font-size:15px;font-weight:800;letter-spacing:.5px;color:var(--teal)}
-  h1{font-size:clamp(22px,5.5vw,34px);font-weight:900;line-height:1.15}
+  h1{font-size:clamp(16px,4.6vw,34px);font-weight:900;line-height:1.15;white-space:nowrap}
   h1 span{color:var(--orange)}
   .status{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .dot{width:9px;height:9px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal)}
@@ -77,7 +77,9 @@
 
   .chartbox{position:relative;width:100%;height:300px}
   .chartbox.tall{height:340px}
-  .kpis.one{grid-template-columns:1fr}
+  .dc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+  .dc b{font-size:34px;font-weight:900;line-height:1;color:var(--txt)}
+  .dc span{font-size:13px;font-weight:700;color:var(--muted);margin-top:3px}
   .card .n{margin-top:10px}
   .legend{display:flex;flex-direction:column;gap:8px;margin-top:14px}
   .lg{display:flex;align-items:center;gap:10px}
@@ -277,7 +279,7 @@ function barsHTML(map, total, opts={}){
     let cls = n===max ? 'top' : '';
     if (opts.meta && n < opts.meta) cls = 'low';
     return `<div class="opt"><div class="opt-top"><span class="opt-lbl">${esc(lbl)}</span>
-      <span class="opt-val">${fmt(n)}<small>${pct(n,total)}%</small></span></div>
+      <span class="opt-val">${fmt(n)}<small>(${pct(n,total)}%)</small></span></div>
       <div class="track"><div class="fill ${cls}" style="width:${(n*100/max).toFixed(1)}%"></div></div></div>`;
   }).join('');
 }
@@ -300,9 +302,9 @@ function donutCard(id, title, tag, map, opts={}){
   const total = keys.reduce((t,k)=>t+map[k],0);
   const colors = keys.map((k,i)=> opts.color ? opts.color(k,i) : PAL[i%PAL.length]);
   DONUTS.push({id, keys, values:keys.map(k=>map[k]), colors, total});
-  const leg = keys.map((k,i)=>`<div class="lg"><span class="sw" style="background:${colors[i]}"></span><span class="lg-l">${esc(k)}</span><span class="lg-v">${fmt(map[k])}<small>${pct(map[k],total)}%</small></span></div>`).join('');
+  const leg = keys.map((k,i)=>`<div class="lg"><span class="sw" style="background:${colors[i]}"></span><span class="lg-l">${esc(k)}</span><span class="lg-v">${fmt(map[k])}<small>(${pct(map[k],total)}%)</small></span></div>`).join('');
   return `<div class="card"><h2>${tag?`<span class="tag">${tag}</span>`:''}${title}</h2>
-    ${total?`<div class="chartbox"><canvas id="${id}"></canvas></div><div class="legend">${leg}</div>`:'<div class="empty">Sin respuestas para esta fecha.</div>'}</div>`;
+    ${total?`<div class="chartbox"><canvas id="${id}"></canvas><div class="dc"><b>${fmt(total)}</b><span>encuestas</span></div></div><div class="legend">${leg}</div>`:'<div class="empty">Sin respuestas para esta fecha.</div>'}</div>`;
 }
 function drawDonut(d){
   const el = document.getElementById(d.id); if (!el) return;
@@ -312,8 +314,8 @@ function drawDonut(d){
     options:{responsive:true, maintainAspectRatio:false, cutout:'55%',
       plugins:{legend:{display:false},
         tooltip:{callbacks:{label:c=>` ${c.label}: ${fmt(c.raw)} (${pct(c.raw,d.total)}%)`}},
-        datalabels:{color:'#ffffff', font:{size:17, weight:'900'},
-          formatter:v=> (v*100/d.total)>=5 ? `${pct(v,d.total)}%` : ''}}}
+        datalabels:{color:'#ffffff', font:{size:15, weight:'900'},
+          formatter:v=> (v*100/d.total)>=7 ? `(${pct(v,d.total)}%)` : ''}}}
   });
 }
 
@@ -330,9 +332,7 @@ function render(){
   const p7 = rows.map(r=>r.p7).filter(v=>v!=null);
   const avg7 = p7.length ? (p7.reduce((a,b)=>a+b,0)/p7.length) : 0;
 
-  let h = `<div class="kpis one">
-    <div class="kpi main"><div class="k-lbl">Encuestas</div><div class="k-val">${fmt(total)}</div><div class="k-sub">${selectedDate==='ALL'?'todas las fechas':'en la fecha'}</div></div>
-  </div>`;
+  let h = '';
 
   if (!total){
     document.getElementById('content').innerHTML = h + '<div class="card"><div class="empty">No hay encuestas para la fecha seleccionada.</div></div>';
@@ -352,15 +352,14 @@ function render(){
     const f = F(k), m = countBy(rows,k);
     if (['p1','p3','p4'].includes(k)) { h += donutCard('c'+k, f.title, f.tag, m); return; }
     const n = Object.values(m).reduce((a,b)=>a+b,0);
-    h += `<div class="card"><h2><span class="tag">${f.tag}</span>${f.title}</h2>
-      <div class="n">${fmt(n)} respuestas</div>${barsHTML(m, n)}</div>`;
+    h += `<div class="card"><h2><span class="tag">${f.tag}</span>${f.title}</h2>${barsHTML(m, n)}</div>`;
   });
   const top = p7.filter(v=>v>=9).length, low = p7.filter(v=>v<=6).length;
   const f7 = F('p7');
   h += `<div class="card wide"><h2><span class="tag">${f7.tag}</span>${f7.title}</h2>
     <div class="scale-stats"><div class="ss"><b>${avg7.toLocaleString('es-CL',{minimumFractionDigits:1,maximumFractionDigits:1})}</b><span>Promedio</span></div>
-    <div class="ss"><b>${pct(top,p7.length)}%</b><span>Nota 9 a 10</span></div>
-    <div class="ss"><b>${pct(low,p7.length)}%</b><span>Nota 1 a 6</span></div></div>
+    <div class="ss"><b>(${pct(top,p7.length)}%)</b><span>Nota 9 a 10</span></div>
+    <div class="ss"><b>(${pct(low,p7.length)}%)</b><span>Nota 1 a 6</span></div></div>
     <div class="chartbox"><canvas id="cP7"></canvas></div></div>`;
   ['p8','p9'].forEach(k => {
     const f = F(k);
@@ -398,7 +397,7 @@ function barOpts(total){
     plugins:{legend:{display:false},
       tooltip:{callbacks:{label:c=>` ${fmt(c.raw)} (${pct(c.raw,total)}%)`}},
       datalabels:{anchor:'end', align:'end', color:'#1e293b', font:{size:14, weight:'900'},
-        formatter:v=> v ? `${fmt(v)}\n${pct(v,total)}%` : '', textAlign:'center'}}};
+        formatter:v=> v ? `${fmt(v)}\n(${pct(v,total)}%)` : '', textAlign:'center'}}};
 }
 
 load();
